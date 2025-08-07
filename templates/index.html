@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Free Audio Transcriber</title>
+    <style>
+        /* Same styling as previous solution */
+    </style>
+</head>
+<body>
+    <h1>Audio Transcription Service</h1>
+    <p>Unlimited file size - Free service</p>
+    
+    <input type="file" id="audioFile" accept="audio/*">
+    <button id="transcribeBtn">Transcribe</button>
+    
+    <div id="result" style="margin-top: 20px; display: none;">
+        <a id="downloadLink" download="transcript.txt">Download Transcript</a>
+    </div>
+
+    <script>
+        const transcribeBtn = document.getElementById('transcribeBtn');
+        const audioFile = document.getElementById('audioFile');
+        const resultDiv = document.getElementById('result');
+        const downloadLink = document.getElementById('downloadLink');
+        
+        transcribeBtn.addEventListener('click', async () => {
+            if (!audioFile.files.length) return alert('Please select an audio file');
+            
+            const file = audioFile.files[0];
+            transcribeBtn.disabled = true;
+            transcribeBtn.textContent = 'Uploading & Processing...';
+            
+            try {
+                // Get Firebase upload URL
+                const response = await fetch('YOUR_CLOUD_FUNCTION_URL/request-upload');
+                const { url, fileId } = await response.json();
+                
+                // Upload file to Firebase
+                await fetch(url, {
+                    method: 'PUT',
+                    body: file,
+                    headers: { 'Content-Type': file.type }
+                });
+                
+                // Trigger processing
+                await fetch(`YOUR_CLOUD_FUNCTION_URL/process/${fileId}`);
+                
+                // Check for result every 10 seconds
+                const checkResult = async () => {
+                    const res = await fetch(`YOUR_CLOUD_FUNCTION_URL/result/${fileId}`);
+                    if (res.status === 200) {
+                        const transcript = await res.text();
+                        downloadLink.href = URL.createObjectURL(new Blob([transcript]));
+                        resultDiv.style.display = 'block';
+                    } else {
+                        setTimeout(checkResult, 10000);
+                    }
+                };
+                
+                await checkResult();
+                
+            } catch (error) {
+                console.error(error);
+                alert('Transcription failed');
+            } finally {
+                transcribeBtn.disabled = false;
+                transcribeBtn.textContent = 'Transcribe';
+            }
+        });
+    </script>
+</body>
+</html>
